@@ -2,10 +2,12 @@ import { CircleAlert, LoaderCircle } from "lucide-react";
 import {
   useEffect,
   useId,
+  useImperativeHandle,
   useRef,
   useState,
   type ChangeEvent,
   type FormEvent,
+  type Ref,
 } from "react";
 import type { Messages } from "../i18n/messages";
 import { useI18n } from "../i18n/useI18n";
@@ -22,10 +24,14 @@ type FormError = { kind: "invalid_url" } | ShortenError;
 // returns to Copy every time.
 type Result = { id: number; shortUrl: string; originalUrl: string };
 
+/** Lets the page move focus to the URL field, e.g. after clearing history. */
+export type ShortenFormHandle = { focusInput: () => void };
+
 type ShortenFormProps = {
   /** Links already shortened in this browser; a match skips the API. */
   history?: HistoryItem[];
   onShortened?: (item: HistoryItem) => void;
+  ref?: Ref<ShortenFormHandle>;
 };
 
 function errorText(t: Messages, error: FormError, seconds: number): string {
@@ -44,10 +50,17 @@ function errorText(t: Messages, error: FormError, seconds: number): string {
   }
 }
 
-export function ShortenForm({ history = [], onShortened }: ShortenFormProps) {
+export function ShortenForm({
+  history = [],
+  onShortened,
+  ref,
+}: ShortenFormProps) {
   const { t } = useI18n();
   const messageId = useId();
   const input = useRef<HTMLInputElement>(null);
+  useImperativeHandle(ref, () => ({
+    focusInput: () => input.current?.focus(),
+  }));
   const warmedUp = useRef(false);
   const resultCount = useRef(0);
 

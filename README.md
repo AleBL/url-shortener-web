@@ -53,6 +53,7 @@ Prettier also reads an optional, git-ignored `.prettierignore.local` for files t
 - `GET /health` runs when the page opens, to wake the server up. On Render's free plan the first request after 15 idle minutes can take about a minute; after 3 s the page says the server is waking up.
 - `POST /shorten` has a 90 s timeout. Errors are shown from the HTTP status, never from the API's English error text: 400 means the link was rejected, 429 starts a countdown from `Retry-After`, anything else is a server or network error.
 - The API only answers origins listed in its `ALLOWED_ORIGINS` variable. If shortening fails with "Couldn't reach the server" while the API is up, check that variable first: the browser console shows a CORS error in that case.
+- `npm run build` adds a Content Security Policy to `index.html` that only allows the page's own files and calls to the `VITE_API_URL` origin. It is generated from that variable (see `vite.config.ts`), so it follows any change of API address. `vercel.json` adds the headers that only work as headers, such as `frame-ancestors 'none'`.
 
 ## Languages
 

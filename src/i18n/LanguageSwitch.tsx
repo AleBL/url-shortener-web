@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { controlFrame } from "../components/headerControls";
 import { LOCALE_LABELS, LOCALES } from "./messages";
 import { useI18n } from "./useI18n";
 
@@ -9,30 +9,25 @@ export function LanguageSwitch() {
     <div
       role="group"
       aria-label={t.languageLabel}
-      className="flex items-center"
+      className={`flex items-center gap-[3px] p-[3px] ${controlFrame}`}
     >
-      {LOCALES.map((option, index) => {
+      {LOCALES.map((option) => {
         const active = option === locale;
         const { short, name } = LOCALE_LABELS[option];
         return (
-          <Fragment key={option}>
-            {index > 0 && (
-              <span aria-hidden="true" className="text-edge">
-                |
-              </span>
-            )}
-            {/* The name keeps the visible "PT" first, so voice control can
-                still say what it sees. */}
-            <button
-              type="button"
-              lang={option}
-              aria-pressed={active}
-              onClick={() => setLocale(option)}
-              className="min-h-11 min-w-11 rounded-sm px-2 text-[0.9375rem] font-medium text-muted decoration-2 underline-offset-[6px] transition-colors hover:text-ink aria-pressed:font-bold aria-pressed:text-ink aria-pressed:underline"
-            >
-              {short} <span className="sr-only">{name}</span>
-            </button>
-          </Fragment>
+          // The name keeps the visible "PT" first, so voice control can still
+          // say what it sees. The chosen language sits on a scrap of ticket
+          // stock; the ::before stretches each target to 44 px tall.
+          <button
+            key={option}
+            type="button"
+            lang={option}
+            aria-pressed={active}
+            onClick={() => setLocale(option)}
+            className="relative inline-flex h-9 min-w-11 items-center justify-center rounded-[3px] px-2.5 text-sm font-semibold text-muted transition-colors before:absolute before:inset-x-0 before:-inset-y-1 hover:text-ink aria-pressed:bg-stock aria-pressed:text-stock-ink"
+          >
+            {short} <span className="sr-only">{name}</span>
+          </button>
         );
       })}
     </div>

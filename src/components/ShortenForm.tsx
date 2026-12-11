@@ -14,6 +14,7 @@ import {
   useState,
   type ChangeEvent,
   type FormEvent,
+  type ReactNode,
   type Ref,
 } from "react";
 import type { Messages } from "../i18n/messages";
@@ -26,7 +27,7 @@ import {
 } from "../lib/api";
 import { findInHistory, type HistoryItem } from "../lib/history";
 import { normalizeUrl, validateUrl } from "../lib/url";
-import { ResultCard } from "./ResultCard";
+import { BlankTicket, ResultCard } from "./ResultCard";
 
 // The wait is told in stages. Before the first one a request is just a
 // request; the server sleeps on Render's free plan and can take ~1 minute.
@@ -55,6 +56,8 @@ type ShortenFormProps = {
   onShortened?: (item: HistoryItem) => void;
   /** Called with the short link the ticket is showing. */
   onResult?: (shortUrl: string) => void;
+  /** Title and lead, kept with the form on the person's side of the page. */
+  intro?: ReactNode;
   ref?: Ref<ShortenFormHandle>;
 };
 
@@ -105,6 +108,7 @@ export function ShortenForm({
   history = [],
   onShortened,
   onResult,
+  intro,
   ref,
 }: ShortenFormProps) {
   const { t } = useI18n();
@@ -224,102 +228,109 @@ export function ShortenForm({
 
   return (
     <>
-      {/* Phones stack the field, the message and the button in that order,
+      {/* From xl this side stays in view while the stubs on the right
+          scroll, so another link is one paste away. */}
+      <div className="xl:sticky xl:top-10 xl:[grid-area:side]">
+        {intro}
+        {/* Phones stack the field, the message and the button in that order,
           so a message never lands below the button, away from the field. */}
-      <form
-        onSubmit={handleSubmit}
-        noValidate
-        className="mt-8 grid gap-x-3 gap-y-2 sm:mt-10 sm:grid-cols-[minmax(0,1fr)_auto]"
-      >
-        <label htmlFor={`${messageId}-input`} className="sr-only">
-          {t.inputLabel}
-        </label>
-        <input
-          ref={input}
-          id={`${messageId}-input`}
-          type="text"
-          inputMode="url"
-          enterKeyHint="go"
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          autoFocus
-          value={value}
-          onChange={handleChange}
-          placeholder={t.inputPlaceholder}
-          aria-invalid={urlRejected}
-          aria-describedby={hasMessage ? messageId : undefined}
-          className="min-h-14 w-full min-w-0 rounded border border-edge bg-field px-4 text-lg transition-colors placeholder:text-muted hover:border-ink focus-visible:border-ink focus-visible:outline-offset-0 aria-invalid:border-danger sm:col-start-1 sm:row-start-1 sm:min-h-15 sm:px-5"
-        />
-
-        <p
-          id={messageId}
-          aria-live="polite"
-          className={`flex min-h-[2lh] items-start gap-2 text-[0.9375rem] leading-snug sm:col-span-2 sm:row-start-2 sm:min-h-6 ${
-            urlRejected ? "text-danger" : "text-muted"
-          }`}
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="mt-8 grid gap-x-3 gap-y-2 sm:mt-10 sm:grid-cols-[minmax(0,1fr)_auto]"
         >
-          {error ? (
-            <>
-              <ErrorIcon error={error} />
-              {error.kind === "rate_limited" ? (
-                <>
-                  <span aria-hidden="true">
-                    {errorText(t, error, cooldown)}
+          <label htmlFor={`${messageId}-input`} className="sr-only">
+            {t.inputLabel}
+          </label>
+          <input
+            ref={input}
+            id={`${messageId}-input`}
+            type="text"
+            inputMode="url"
+            enterKeyHint="go"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            autoFocus
+            value={value}
+            onChange={handleChange}
+            placeholder={t.inputPlaceholder}
+            aria-invalid={urlRejected}
+            aria-describedby={hasMessage ? messageId : undefined}
+            className="min-h-14 w-full min-w-0 rounded border border-edge bg-field px-4 text-lg transition-colors placeholder:text-muted hover:border-ink focus-visible:border-ink focus-visible:outline-offset-0 aria-invalid:border-danger sm:col-start-1 sm:row-start-1 sm:min-h-15 sm:px-5"
+          />
+
+          <p
+            id={messageId}
+            aria-live="polite"
+            className={`flex min-h-[2lh] items-start gap-2 text-[0.9375rem] leading-snug sm:col-span-2 sm:row-start-2 sm:min-h-6 ${
+              urlRejected ? "text-danger" : "text-muted"
+            }`}
+          >
+            {error ? (
+              <>
+                <ErrorIcon error={error} />
+                {error.kind === "rate_limited" ? (
+                  <>
+                    <span aria-hidden="true">
+                      {errorText(t, error, cooldown)}
+                    </span>
+                    <span className="sr-only">
+                      {errorText(t, error, error.retryAfter)}
+                    </span>
+                  </>
+                ) : (
+                  <span>{errorText(t, error, 0)}</span>
+                )}
+              </>
+            ) : waiting ? (
+              <>
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="mt-0.5 size-4 shrink-0 motion-safe:animate-spin"
+                />
+                {/* The stage text changes three times and is announced; the
+                  seconds tick every second and are only shown. */}
+                <span>
+                  {waitText(t, elapsed)}{" "}
+                  <span aria-hidden="true" className="text-ink tabular-nums">
+                    {t.elapsed(Math.floor(elapsed / 1000))}
                   </span>
-                  <span className="sr-only">
-                    {errorText(t, error, error.retryAfter)}
-                  </span>
-                </>
-              ) : (
-                <span>{errorText(t, error, 0)}</span>
-              )}
-            </>
-          ) : waiting ? (
-            <>
+                </span>
+              </>
+            ) : null}
+          </p>
+
+          {/* Busy is not disabled: while a request is out the button keeps its
+            full colour and says what it is doing. */}
+          <button
+            type="submit"
+            disabled={!value.trim() || cooldown > 0}
+            aria-disabled={submitting || undefined}
+            aria-busy={submitting || undefined}
+            className="inline-flex min-h-14 shrink-0 items-center justify-center gap-2 rounded border-2 border-button bg-button px-8 text-lg font-semibold text-button-ink transition-colors hover:bg-button/85 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-button sm:col-start-2 sm:row-start-1 sm:min-h-15"
+          >
+            {submitting && (
               <LoaderCircle
                 aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0 motion-safe:animate-spin"
+                className="size-5 motion-safe:animate-spin"
               />
-              {/* The stage text changes three times and is announced; the
-                  seconds tick every second and are only shown. */}
-              <span>
-                {waitText(t, elapsed)}{" "}
-                <span aria-hidden="true" className="text-ink tabular-nums">
-                  {t.elapsed(Math.floor(elapsed / 1000))}
-                </span>
-              </span>
-            </>
-          ) : null}
-        </p>
+            )}
+            {submitting ? t.submitting : t.submit}
+          </button>
+        </form>
+      </div>
 
-        {/* Busy is not disabled: while a request is out the button keeps its
-            full colour and says what it is doing. */}
-        <button
-          type="submit"
-          disabled={!value.trim() || cooldown > 0}
-          aria-disabled={submitting || undefined}
-          aria-busy={submitting || undefined}
-          className="inline-flex min-h-14 shrink-0 items-center justify-center gap-2 rounded border-2 border-button bg-button px-8 text-lg font-semibold text-button-ink transition-colors hover:bg-button/85 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-button sm:col-start-2 sm:row-start-1 sm:min-h-15"
-        >
-          {submitting && (
-            <LoaderCircle
-              aria-hidden="true"
-              className="size-5 motion-safe:animate-spin"
-            />
-          )}
-          {submitting ? t.submitting : t.submit}
-        </button>
-      </form>
-
-      <div aria-live="polite" className="mt-6">
-        {result && (
+      <div aria-live="polite" className="mt-6 xl:mt-0 xl:[grid-area:ticket]">
+        {result ? (
           <ResultCard
             key={result.id}
             shortUrl={result.shortUrl}
             originalUrl={result.originalUrl}
             reused={result.reused}
           />
+        ) : (
+          <BlankTicket printing={submitting} />
         )}
       </div>
     </>

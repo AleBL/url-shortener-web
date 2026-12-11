@@ -108,6 +108,28 @@ describe("ShortenForm", () => {
     await expect(navigator.clipboard.readText()).resolves.toBe(SHORT_URL);
   });
 
+  test("a blank ticket waits for the first link, out of the accessibility tree", async () => {
+    const { promise, resolve } = deferred();
+    shortenMock.mockReturnValue(promise);
+    const { user } = renderForm();
+
+    const blank = screen.getByText(pt.blankTicket).closest("[aria-hidden]");
+    expect(blank).toHaveAttribute("aria-hidden", "true");
+    expect(screen.queryByRole("button", { name: pt.copy })).toBeNull();
+
+    await user.click(input());
+    await user.paste("go.dev/doc");
+    await user.keyboard("{Enter}");
+
+    // Still blank while the request is out.
+    expect(screen.getByText(pt.blankTicket)).toBeInTheDocument();
+
+    await act(async () => resolve({ ok: true, shortUrl: SHORT_URL }));
+
+    expect(screen.queryByText(pt.blankTicket)).toBeNull();
+    expect(screen.getByRole("button", { name: pt.copy })).toHaveFocus();
+  });
+
   test("an invalid link shows the error without calling the API", async () => {
     const { user } = renderForm();
 

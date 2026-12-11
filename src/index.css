@@ -66,6 +66,16 @@
       transform: translateY(0);
     }
   }
+
+  /* While a request is out, the blanks on the waiting ticket fade in turn,
+     like a number being printed. */
+  --animate-blank-print: blank-print 1.2s ease-in-out infinite;
+
+  @keyframes blank-print {
+    50% {
+      opacity: 0.25;
+    }
+  }
 }
 
 @layer base {
@@ -150,4 +160,22 @@
 
 @utility notch-sm {
   --notch: 12px;
+}
+
+/* From xl the page splits like a counter: the person's side on the left
+   (title, lead, form), the ticket and the stubs on the right, the way a
+   translator puts input beside output. Children pick an area with
+   [grid-area:name]; the DOM order already matches the reading order.
+   The side spans both rows so it can stay in view while the stubs scroll;
+   the history row is the flexible one, so the ticket row is exactly as tall
+   as the ticket and the stubs follow it directly. */
+@utility counter-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "side ticket"
+    "side history";
+  column-gap: 5rem;
+  align-items: start;
 }

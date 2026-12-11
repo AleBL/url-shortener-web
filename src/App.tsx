@@ -6,8 +6,9 @@ import { useHistory } from "./hooks/useHistory";
 import { LanguageSwitch } from "./i18n/LanguageSwitch";
 import { useI18n } from "./i18n/useI18n";
 
-// One column for header and content: 64rem of content plus its padding.
-const column = "mx-auto w-full max-w-272 px-5 sm:px-8";
+// Header and content share one column: 64rem of content plus its padding,
+// widening from xl, where the page splits in two (see counter-grid).
+const column = "mx-auto w-full max-w-272 px-5 sm:px-8 xl:max-w-352 xl:px-12";
 
 export default function App() {
   const { t } = useI18n();
@@ -29,17 +30,24 @@ export default function App() {
         <LanguageSwitch />
       </header>
 
-      <main className={`${column} flex-1 pt-8 pb-20 sm:pt-14`}>
-        <h1 className="text-[2.125rem] leading-[1.08] font-bold tracking-[-0.02em] text-balance sm:text-5xl">
-          {t.title}
-        </h1>
-        <p className="mt-3 text-lg text-pretty text-muted">{t.subtitle}</p>
-
+      <main
+        className={`${column} pt-8 pb-20 sm:pt-14 xl:counter-grid xl:pt-20`}
+      >
         <ShortenForm
           ref={form}
           history={history.items}
           onShortened={history.add}
           onResult={setOnTicket}
+          intro={
+            <>
+              <h1 className="text-[2.125rem] leading-[1.08] font-bold tracking-[-0.02em] text-balance sm:text-5xl xl:text-[clamp(3.25rem,4.1vw,3.75rem)] xl:leading-[1.04]">
+                {t.title}
+              </h1>
+              <p className="mt-3 text-lg text-pretty text-muted xl:mt-4 xl:text-xl">
+                {t.subtitle}
+              </p>
+            </>
+          }
         />
         <HistoryList
           items={history.items}

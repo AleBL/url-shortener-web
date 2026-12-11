@@ -27,6 +27,10 @@ const ptBR = {
   newTabHint: "(abre em nova aba)",
   shortLabel: "Link curto",
   destinationLabel: "Destino",
+  // The blank ticket before the first link. Decorative: hidden from screen
+  // readers, since the subtitle already says what to do.
+  blankTicket: "Seu link curto sai aqui.",
+  blankDestination: "O link longo que você colar.",
   reused: "Você já tinha encurtado este link neste navegador.",
   historyTitle: "Links recentes (só neste navegador)",
   historyClear: "Limpar",
@@ -70,6 +74,8 @@ const en: Messages = {
   newTabHint: "(opens in a new tab)",
   shortLabel: "Short link",
   destinationLabel: "Destination",
+  blankTicket: "Your short link comes out here.",
+  blankDestination: "The long link you paste.",
   reused: "You already shortened this link in this browser.",
   historyTitle: "Recent links (this browser only)",
   historyClear: "Clear",

@@ -68,7 +68,7 @@ export function ResultCard({ shortUrl, originalUrl, reused }: ResultCardProps) {
               ref={copyButton}
               type="button"
               onClick={handleCopy}
-              className="inline-flex min-h-11 items-center gap-2 rounded bg-stock-ink px-5 font-semibold text-white transition-colors hover:bg-stock-ink/85 focus-visible:outline-stock-ink"
+              className="inline-flex min-h-11 items-center gap-2 rounded bg-stock-action px-5 font-semibold text-stock-action-ink transition-colors hover:bg-stock-action/85 focus-visible:outline-stock-ink"
             >
               <CopyLabel copied={copied} />
             </button>

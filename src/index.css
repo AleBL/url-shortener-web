@@ -1,34 +1,38 @@
 @import "tailwindcss";
 
-/* The ticket stock stays salmon in both themes: it is a paper object lying on
-   the counter, and only the counter goes dark. */
+/* The ticket stock stays lilac in both themes: it is a paper object lying on
+   the counter, and only the counter changes. The counter is a pale lilac
+   mist by day and deep plum at night. Plum is the action colour (Shorten,
+   and Copy on the ticket); raspberry stays reserved for the code. */
 :root {
-  --ground: #e6e5e1;
-  --field: #fbfaf8;
-  --ink: #1d1b1a;
-  --muted: #57514d;
-  --edge: #8f8984;
-  --button: #1d1b1a;
+  --ground: #f6f2f7;
+  --field: #ffffff;
+  --ink: #2d1b36;
+  --muted: #66546f;
+  --edge: #9a8aa3;
+  --button: #5b2a75;
   --button-ink: #ffffff;
   --danger: #b3261e;
-  --stock: #f3c4b0;
-  --stock-ink: #1d1b1a;
-  --stock-muted: #57514d;
-  --serial: #c42a2f;
-  --perforation: rgb(29 27 26 / 0.45);
+  --stock: #dccbf2;
+  --stock-ink: #2d1b36;
+  --stock-muted: #57445f;
+  --stock-action: #5b2a75;
+  --stock-action-ink: #ffffff;
+  --serial: #ad1450;
+  --perforation: rgb(45 27 54 / 0.45);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --ground: #171513;
-    --field: #221f1d;
-    --ink: #edeae6;
-    --muted: #b3aca6;
-    --edge: #7a736d;
-    --button: #edeae6;
-    --button-ink: #171513;
-    --danger: #ff8a7a;
-    --stock: #ebbca8;
+    --ground: #2a1832;
+    --field: #36223f;
+    --ink: #f5eef8;
+    --muted: #c5b4cd;
+    --edge: #8c7896;
+    --button: #f2b8cf;
+    --button-ink: #2a1832;
+    --danger: #ff9a8a;
+    --stock: #d6c4ee;
   }
 }
 
@@ -47,6 +51,8 @@
   --color-stock: var(--stock);
   --color-stock-ink: var(--stock-ink);
   --color-stock-muted: var(--stock-muted);
+  --color-stock-action: var(--stock-action);
+  --color-stock-action-ink: var(--stock-action-ink);
   --color-serial: var(--serial);
 }
 

@@ -60,3 +60,25 @@ export function readableUrl(url: string): string {
   }
   return decoded.replace(BIDI_CONTROLS, "");
 }
+
+/**
+ * How a URL is shown everywhere on the page: readable, without "https://".
+ * "http://" stays, because an unencrypted destination is worth seeing.
+ */
+export function displayUrl(url: string): string {
+  return readableUrl(url).replace(/^https:\/\//i, "");
+}
+
+/**
+ * Splits a short link into the part every link shares and the code that
+ * tells it apart: "https://x.com/aZ3kP9" gives "x.com/" and "aZ3kP9".
+ */
+export function splitShortUrl(shortUrl: string): {
+  host: string;
+  code: string;
+} {
+  const display = displayUrl(shortUrl).replace(/^http:\/\//i, "");
+  const cut = display.lastIndexOf("/") + 1;
+  if (cut <= 0 || cut === display.length) return { host: "", code: display };
+  return { host: display.slice(0, cut), code: display.slice(cut) };
+}

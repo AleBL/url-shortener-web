@@ -1,4 +1,11 @@
-import { CircleAlert, LoaderCircle } from "lucide-react";
+import {
+  CircleAlert,
+  Hourglass,
+  LoaderCircle,
+  ServerCrash,
+  TimerOff,
+  WifiOff,
+} from "lucide-react";
 import {
   useEffect,
   useId,
@@ -11,18 +18,32 @@ import {
 } from "react";
 import type { Messages } from "../i18n/messages";
 import { useI18n } from "../i18n/useI18n";
-import { shortenUrl, warmUp, type ShortenError } from "../lib/api";
+import {
+  REQUEST_TIMEOUT_MS,
+  shortenUrl,
+  warmUp,
+  type ShortenError,
+} from "../lib/api";
 import { findInHistory, type HistoryItem } from "../lib/history";
 import { normalizeUrl, validateUrl } from "../lib/url";
 import { ResultCard } from "./ResultCard";
 
+// The wait is told in stages. Before the first one a request is just a
+// request; the server sleeps on Render's free plan and can take ~1 minute.
 export const COLD_START_NOTICE_MS = 3000;
+export const WAKING_NOTICE_MS = 15_000;
+export const ALMOST_NOTICE_MS = 40_000;
 
 type FormError = { kind: "invalid_url" } | ShortenError;
 
 // `id` remounts the card even when the same link shows again, so focus
 // returns to Copy every time.
-type Result = { id: number; shortUrl: string; originalUrl: string };
+type Result = {
+  id: number;
+  shortUrl: string;
+  originalUrl: string;
+  reused: boolean;
+};
 
 /** Lets the page move focus to the URL field, e.g. after clearing history. */
 export type ShortenFormHandle = { focusInput: () => void };
@@ -30,7 +51,10 @@ export type ShortenFormHandle = { focusInput: () => void };
 type ShortenFormProps = {
   /** Links already shortened in this browser; a match skips the API. */
   history?: HistoryItem[];
+  /** Called with every link that should go first in the history. */
   onShortened?: (item: HistoryItem) => void;
+  /** Called with the short link the ticket is showing. */
+  onResult?: (shortUrl: string) => void;
   ref?: Ref<ShortenFormHandle>;
 };
 
@@ -45,14 +69,42 @@ function errorText(t: Messages, error: FormError, seconds: number): string {
     case "server":
       return t.serverError;
     case "network":
-    case "timeout":
       return t.networkError;
+    case "timeout":
+      return t.timeoutError;
   }
+}
+
+// Red is for what the person typed. A busy or unreachable server is not
+// their mistake, so it speaks in the page's neutral voice.
+function ErrorIcon({ error }: { error: FormError }) {
+  const className = "mt-0.5 size-4 shrink-0";
+  switch (error.kind) {
+    case "invalid_url":
+    case "invalid":
+      return <CircleAlert aria-hidden="true" className={className} />;
+    case "rate_limited":
+      return <Hourglass aria-hidden="true" className={className} />;
+    case "server":
+      return <ServerCrash aria-hidden="true" className={className} />;
+    case "network":
+      return <WifiOff aria-hidden="true" className={className} />;
+    case "timeout":
+      return <TimerOff aria-hidden="true" className={className} />;
+  }
+}
+
+function waitText(t: Messages, elapsedMs: number): string {
+  if (elapsedMs >= ALMOST_NOTICE_MS)
+    return t.waitAlmost(REQUEST_TIMEOUT_MS / 1000);
+  if (elapsedMs >= WAKING_NOTICE_MS) return t.waitWaking;
+  return t.waitSlow;
 }
 
 export function ShortenForm({
   history = [],
   onShortened,
+  onResult,
   ref,
 }: ShortenFormProps) {
   const { t } = useI18n();
@@ -66,7 +118,7 @@ export function ShortenForm({
 
   const [value, setValue] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [slow, setSlow] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState<FormError | null>(null);
   const [cooldown, setCooldown] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
@@ -77,10 +129,15 @@ export function ShortenForm({
     warmUp();
   }, []);
 
+  // Counts the wait in whole seconds while a request is out.
   useEffect(() => {
     if (!submitting) return;
-    const timer = setTimeout(() => setSlow(true), COLD_START_NOTICE_MS);
-    return () => clearTimeout(timer);
+    const started = Date.now();
+    const timer = setInterval(() => setElapsed(Date.now() - started), 1000);
+    return () => {
+      clearInterval(timer);
+      setElapsed(0);
+    };
   }, [submitting]);
 
   // 429 countdown: one tick per second, then the button comes back.
@@ -102,9 +159,16 @@ export function ShortenForm({
     if (error && error.kind !== "rate_limited") setError(null);
   }
 
-  function showResult(shortUrl: string, originalUrl: string) {
+  function showResult(item: HistoryItem, reused: boolean) {
     resultCount.current += 1;
-    setResult({ id: resultCount.current, shortUrl, originalUrl });
+    setResult({
+      id: resultCount.current,
+      shortUrl: item.shortUrl,
+      originalUrl: item.originalUrl,
+      reused,
+    });
+    onShortened?.(item);
+    onResult?.(item.shortUrl);
     setValue("");
   }
 
@@ -123,25 +187,26 @@ export function ShortenForm({
     setError(null);
 
     // Same link as before: show the saved one, which saves a request and
-    // avoids a second code for the same URL.
+    // avoids a second code for the same URL. It also moves back to the top.
     const saved = findInHistory(history, url);
     if (saved) {
-      showResult(saved.shortUrl, saved.originalUrl);
+      showResult(saved, true);
       return;
     }
 
     setSubmitting(true);
     const outcome = await shortenUrl(url);
     setSubmitting(false);
-    setSlow(false);
 
     if (outcome.ok) {
-      onShortened?.({
-        shortUrl: outcome.shortUrl,
-        originalUrl: url,
-        createdAt: new Date().toISOString(),
-      });
-      showResult(outcome.shortUrl, url);
+      showResult(
+        {
+          shortUrl: outcome.shortUrl,
+          originalUrl: url,
+          createdAt: new Date().toISOString(),
+        },
+        false,
+      );
       return;
     }
 
@@ -154,81 +219,97 @@ export function ShortenForm({
 
   const urlRejected =
     error?.kind === "invalid_url" || error?.kind === "invalid";
-  const showNotice = submitting && slow;
-  const hasMessage = error !== null || showNotice;
+  const waiting = submitting && elapsed >= COLD_START_NOTICE_MS;
+  const hasMessage = error !== null || waiting;
 
   return (
     <>
-      <form onSubmit={handleSubmit} noValidate className="mt-10">
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <label htmlFor={`${messageId}-input`} className="sr-only">
-            {t.inputLabel}
-          </label>
-          <input
-            ref={input}
-            id={`${messageId}-input`}
-            type="text"
-            inputMode="url"
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            autoFocus
-            value={value}
-            onChange={handleChange}
-            placeholder={t.inputPlaceholder}
-            aria-invalid={urlRejected}
-            aria-describedby={hasMessage ? messageId : undefined}
-            className="min-h-12 w-full min-w-0 flex-1 rounded-xl border border-zinc-300 bg-white px-4 text-base shadow-sm transition-colors placeholder:text-zinc-500 focus-visible:border-violet-600 focus-visible:ring-2 focus-visible:ring-violet-600/30 focus-visible:outline-none aria-invalid:border-red-600 dark:border-zinc-700 dark:bg-zinc-900 dark:placeholder:text-zinc-400 dark:focus-visible:border-violet-400 dark:focus-visible:ring-violet-400/30 dark:aria-invalid:border-red-400"
-          />
-          <button
-            type="submit"
-            disabled={!value.trim() || submitting || cooldown > 0}
-            className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-violet-600 px-6 font-semibold text-white shadow-sm transition-colors hover:bg-violet-700 focus-visible:ring-2 focus-visible:ring-violet-600 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-violet-600 dark:bg-violet-400 dark:text-zinc-950 dark:hover:bg-violet-300 dark:focus-visible:ring-violet-400 dark:focus-visible:ring-offset-zinc-950 dark:disabled:hover:bg-violet-400"
-          >
-            {submitting && (
-              <LoaderCircle
-                aria-hidden="true"
-                className="size-4 motion-safe:animate-spin"
-              />
-            )}
-            {submitting ? t.submitting : t.submit}
-          </button>
-        </div>
+      {/* Phones stack the field, the message and the button in that order,
+          so a message never lands below the button, away from the field. */}
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="mt-8 grid gap-x-3 gap-y-2 sm:mt-10 sm:grid-cols-[minmax(0,1fr)_auto]"
+      >
+        <label htmlFor={`${messageId}-input`} className="sr-only">
+          {t.inputLabel}
+        </label>
+        <input
+          ref={input}
+          id={`${messageId}-input`}
+          type="text"
+          inputMode="url"
+          enterKeyHint="go"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          autoFocus
+          value={value}
+          onChange={handleChange}
+          placeholder={t.inputPlaceholder}
+          aria-invalid={urlRejected}
+          aria-describedby={hasMessage ? messageId : undefined}
+          className="min-h-14 w-full min-w-0 rounded border border-edge bg-field px-4 text-lg transition-colors placeholder:text-muted hover:border-ink focus-visible:border-ink focus-visible:outline-offset-0 aria-invalid:border-danger sm:col-start-1 sm:row-start-1 sm:min-h-15 sm:px-5"
+        />
 
         <p
           id={messageId}
           aria-live="polite"
-          className={`mt-3 flex min-h-5 items-start gap-2 text-sm ${
-            error
-              ? "text-red-600 dark:text-red-400"
-              : "text-zinc-600 dark:text-zinc-400"
+          className={`flex min-h-[2lh] items-start gap-2 text-[0.9375rem] leading-snug sm:col-span-2 sm:row-start-2 sm:min-h-6 ${
+            urlRejected ? "text-danger" : "text-muted"
           }`}
         >
-          {error && (
-            <CircleAlert
-              aria-hidden="true"
-              className="mt-0.5 size-4 shrink-0"
-            />
-          )}
-          {error?.kind === "rate_limited" ? (
+          {error ? (
             <>
-              <span aria-hidden="true">{errorText(t, error, cooldown)}</span>
-              <span className="sr-only">
-                {errorText(t, error, error.retryAfter)}
-              </span>
+              <ErrorIcon error={error} />
+              {error.kind === "rate_limited" ? (
+                <>
+                  <span aria-hidden="true">
+                    {errorText(t, error, cooldown)}
+                  </span>
+                  <span className="sr-only">
+                    {errorText(t, error, error.retryAfter)}
+                  </span>
+                </>
+              ) : (
+                <span>{errorText(t, error, 0)}</span>
+              )}
             </>
-          ) : error ? (
-            <span>{errorText(t, error, 0)}</span>
-          ) : showNotice ? (
+          ) : waiting ? (
             <>
               <LoaderCircle
                 aria-hidden="true"
                 className="mt-0.5 size-4 shrink-0 motion-safe:animate-spin"
               />
-              <span>{t.coldStart}</span>
+              {/* The stage text changes three times and is announced; the
+                  seconds tick every second and are only shown. */}
+              <span>
+                {waitText(t, elapsed)}{" "}
+                <span aria-hidden="true" className="text-ink tabular-nums">
+                  {t.elapsed(Math.floor(elapsed / 1000))}
+                </span>
+              </span>
             </>
           ) : null}
         </p>
+
+        {/* Busy is not disabled: while a request is out the button keeps its
+            full colour and says what it is doing. */}
+        <button
+          type="submit"
+          disabled={!value.trim() || cooldown > 0}
+          aria-disabled={submitting || undefined}
+          aria-busy={submitting || undefined}
+          className="inline-flex min-h-14 shrink-0 items-center justify-center gap-2 rounded border-2 border-button bg-button px-8 text-lg font-semibold text-button-ink transition-colors hover:bg-button/85 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-button sm:col-start-2 sm:row-start-1 sm:min-h-15"
+        >
+          {submitting && (
+            <LoaderCircle
+              aria-hidden="true"
+              className="size-5 motion-safe:animate-spin"
+            />
+          )}
+          {submitting ? t.submitting : t.submit}
+        </button>
       </form>
 
       <div aria-live="polite" className="mt-6">
@@ -237,6 +318,7 @@ export function ShortenForm({
             key={result.id}
             shortUrl={result.shortUrl}
             originalUrl={result.originalUrl}
+            reused={result.reused}
           />
         )}
       </div>

@@ -18,8 +18,8 @@ describe("LanguageSwitch", () => {
     const group = screen.getByRole("group", {
       name: messages["pt-BR"].languageLabel,
     });
-    const pt = screen.getByRole("button", { name: "PT" });
-    const en = screen.getByRole("button", { name: "EN" });
+    const pt = screen.getByRole("button", { name: "PT Português" });
+    const en = screen.getByRole("button", { name: "EN English" });
 
     expect(group).toContainElement(pt);
     expect(group).toContainElement(en);
@@ -34,7 +34,7 @@ describe("LanguageSwitch", () => {
     renderWithI18n(<App />, { locale: "pt-BR" });
     expect(heading()).toHaveTextContent(messages["pt-BR"].title);
 
-    await user.click(screen.getByRole("button", { name: "EN" }));
+    await user.click(screen.getByRole("button", { name: "EN English" }));
 
     expect(heading()).toHaveTextContent(messages.en.title);
     expect(
@@ -42,21 +42,20 @@ describe("LanguageSwitch", () => {
     ).toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute("lang", "en");
     expect(document.title).toBe(messages.en.documentTitle);
-    expect(screen.getByRole("button", { name: "EN" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "EN English" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    expect(screen.getByRole("button", { name: "PT" })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    expect(
+      screen.getByRole("button", { name: "PT Português" }),
+    ).toHaveAttribute("aria-pressed", "false");
     expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe("en");
   });
 
   test("a saved choice survives a reload", async () => {
     const user = userEvent.setup();
     const first = renderWithI18n(<App />, { locale: "en" });
-    await user.click(screen.getByRole("button", { name: "PT" }));
+    await user.click(screen.getByRole("button", { name: "PT Português" }));
     first.unmount();
 
     // A fresh provider without a fixed locale runs detection, like a reload.

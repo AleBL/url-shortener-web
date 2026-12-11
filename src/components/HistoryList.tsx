@@ -1,96 +1,120 @@
-import { Check, Copy } from "lucide-react";
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 import { selectText, useClipboard } from "../hooks/useClipboard";
 import { useI18n } from "../i18n/useI18n";
 import type { HistoryItem } from "../lib/history";
-import { readableUrl } from "../lib/url";
+import { displayUrl, splitShortUrl } from "../lib/url";
+import { CopyLabel } from "./CopyLabel";
 
 type HistoryListProps = {
   items: HistoryItem[];
   onClear: () => void;
+  /** Short link already on the ticket above; listing it again is noise. */
+  hide?: string;
 };
 
-function displayUrl(url: string) {
-  return url.replace(/^https?:\/\//, "");
-}
+type HistoryRowProps = {
+  item: HistoryItem;
+  onCopied: (shortUrl: string) => void;
+  /** Says the links open in a new tab, once for the whole list. */
+  hintId: string;
+};
 
-function HistoryRow({ item }: { item: HistoryItem }) {
-  const { t } = useI18n();
+/** A stub: the code on the left, the destination past the perforation. */
+function HistoryRow({ item, onCopied, hintId }: HistoryRowProps) {
   const { copied, copy } = useClipboard();
   const link = useRef<HTMLAnchorElement>(null);
-  const Icon = copied ? Check : Copy;
+  const { host, code } = splitShortUrl(item.shortUrl);
+  const destination = displayUrl(item.originalUrl);
 
   async function handleCopy() {
     const ok = await copy(item.shortUrl);
-    if (!ok && link.current) selectText(link.current);
+    if (ok) onCopied(`${host}${code}`);
+    else if (link.current) selectText(link.current);
   }
 
   return (
-    <li className="flex items-center gap-3 py-2 pr-2 pl-4">
-      <div className="min-w-0 flex-1">
+    <li className="grid rounded bg-stock text-stock-ink md:grid-cols-[minmax(0,1fr)_20rem]">
+      {/* Below lg the host gets a line of its own, so it always shows whole,
+          and Copy sits on the code's line. From lg one line has room. */}
+      <div className="relative min-w-0 py-2 pr-3 pl-4 sm:pl-6 lg:flex lg:items-center lg:gap-3 lg:py-2.5">
+        {/* Inline text only, so the clipboard fallback selects exactly the
+            URL: flex or block children would add line breaks to the copy. */}
         <a
           ref={link}
           href={item.shortUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="block truncate font-medium text-violet-700 underline-offset-2 hover:underline focus-visible:rounded focus-visible:ring-2 focus-visible:ring-violet-600 focus-visible:outline-none dark:text-violet-300 dark:focus-visible:ring-violet-400"
+          aria-describedby={hintId}
+          className="block min-w-0 rounded-sm py-1 decoration-2 underline-offset-4 hover:underline focus-visible:outline-stock-ink lg:flex-1 lg:py-2 lg:whitespace-nowrap"
         >
-          {displayUrl(item.shortUrl)}{" "}
-          <span className="sr-only">{t.newTabHint}</span>
+          <span className="inline-block w-full truncate text-[0.8125rem] text-stock-muted lg:mr-2.5 lg:w-auto lg:max-w-[calc(100%-8rem)] lg:align-[-0.15em]">
+            {host}
+          </span>
+          {/* A 44 px line, the height of Copy, which sits beside it. */}
+          <span className="font-slab text-[1.875rem] leading-11 font-bold code-figures lg:leading-none">
+            {code}
+          </span>
         </a>
-        <p
-          title={readableUrl(item.originalUrl)}
-          className="truncate text-sm text-zinc-600 dark:text-zinc-400"
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="absolute right-3 bottom-3 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded border border-stock-ink px-3.5 text-sm font-semibold transition-colors hover:bg-stock-ink/10 focus-visible:outline-stock-ink lg:static lg:ml-auto"
         >
-          {displayUrl(readableUrl(item.originalUrl))}
+          <CopyLabel copied={copied} />
+          {/* Tells the Copy buttons apart for screen readers. */}{" "}
+          <span className="sr-only">{code}</span>
+        </button>
+      </div>
+      <div className="perforation flex min-w-0 items-center px-4 py-3 notch-sm sm:px-6 md:perforation-y">
+        <p title={item.originalUrl} className="truncate text-sm">
+          {destination}
         </p>
       </div>
-      <button
-        type="button"
-        onClick={handleCopy}
-        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100 focus-visible:ring-2 focus-visible:ring-violet-600 focus-visible:outline-none dark:text-zinc-200 dark:hover:bg-zinc-800 dark:focus-visible:ring-violet-400"
-      >
-        <Icon
-          key={copied ? "copied" : "copy"}
-          aria-hidden="true"
-          className="size-4 motion-safe:animate-pop-in"
-        />
-        {copied ? t.copied : t.copy}{" "}
-        {/* Tells the ten Copy buttons apart for screen readers. */}
-        <span className="sr-only">{displayUrl(item.shortUrl)}</span>
-      </button>
     </li>
   );
 }
 
-export function HistoryList({ items, onClear }: HistoryListProps) {
+export function HistoryList({ items, onClear, hide }: HistoryListProps) {
   const { t } = useI18n();
   const headingId = useId();
+  const hintId = useId();
+  // A focused button changing its own label is not reliably announced, so
+  // copies from the list speak through this region instead.
+  const [announcement, setAnnouncement] = useState("");
 
-  if (items.length === 0) return null;
+  const visible = items.filter((item) => item.shortUrl !== hide);
+  if (visible.length === 0) return null;
 
   return (
     <section aria-labelledby={headingId} className="mt-12">
       <div className="flex items-center justify-between gap-4">
-        <h2
-          id={headingId}
-          className="text-sm font-semibold text-zinc-700 dark:text-zinc-300"
-        >
+        <h2 id={headingId} className="font-semibold">
           {t.historyTitle}
         </h2>
         <button
           type="button"
           onClick={onClear}
-          className="min-h-11 rounded-lg px-3 text-sm font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:ring-2 focus-visible:ring-violet-600 focus-visible:outline-none dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:focus-visible:ring-violet-400"
+          className="min-h-11 rounded-sm text-[0.9375rem] font-medium underline decoration-1 underline-offset-4 hover:decoration-2"
         >
           {t.historyClear}
         </button>
       </div>
-      <ul className="mt-2 divide-y divide-zinc-200 rounded-xl border border-zinc-200 bg-white/70 dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900/70">
-        {items.map((item) => (
-          <HistoryRow key={item.shortUrl} item={item} />
+      <ul className="mt-2 grid gap-2">
+        {visible.map((item) => (
+          <HistoryRow
+            key={item.shortUrl}
+            item={item}
+            hintId={hintId}
+            onCopied={(link) => setAnnouncement(t.copiedAnnouncement(link))}
+          />
         ))}
       </ul>
+      <p id={hintId} hidden>
+        {t.newTabHint}
+      </p>
+      <p aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
     </section>
   );
 }

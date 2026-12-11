@@ -3,9 +3,19 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import App from "../App";
 import { LOCALES, messages, type Locale } from "../i18n/messages";
-import { shortenUrl, warmUp, type ShortenResult } from "../lib/api";
+import {
+  REQUEST_TIMEOUT_MS,
+  shortenUrl,
+  warmUp,
+  type ShortenResult,
+} from "../lib/api";
 import { renderWithI18n } from "../test/render";
-import { COLD_START_NOTICE_MS, ShortenForm } from "./ShortenForm";
+import {
+  ALMOST_NOTICE_MS,
+  COLD_START_NOTICE_MS,
+  ShortenForm,
+  WAKING_NOTICE_MS,
+} from "./ShortenForm";
 
 vi.mock("../lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/api")>()),
@@ -84,16 +94,17 @@ describe("ShortenForm", () => {
 
     expect(shortenMock).toHaveBeenCalledWith("https://go.dev/doc");
     expect(
-      await screen.findByText("url-shortener-mgpm.onrender.com/aZ3kP9"),
+      await screen.findByText("aZ3kP9", { selector: "p span" }),
     ).toBeVisible();
-    expect(screen.getByText("https://go.dev/doc")).toBeVisible();
+    expect(screen.getByText("url-shortener-mgpm.onrender.com/")).toBeVisible();
+    expect(screen.getByText("go.dev/doc")).toBeVisible();
     expect(input()).toHaveValue("");
     const copy = screen.getByRole("button", { name: pt.copy });
     expect(copy).toHaveFocus();
 
     await user.keyboard("{Enter}");
 
-    expect(copy).toHaveTextContent(pt.copied);
+    expect(copy).toHaveAccessibleName(pt.copied);
     await expect(navigator.clipboard.readText()).resolves.toBe(SHORT_URL);
   });
 
@@ -119,7 +130,7 @@ describe("ShortenForm", () => {
       { kind: "invalid", text: t.badRequest, invalid: "true" },
       { kind: "server", text: t.serverError, invalid: "false" },
       { kind: "network", text: t.networkError, invalid: "false" },
-      { kind: "timeout", text: t.networkError, invalid: "false" },
+      { kind: "timeout", text: t.timeoutError, invalid: "false" },
     ] as const)("$kind", async ({ kind, text, invalid }) => {
       shortenMock.mockResolvedValue({ ok: false, error: { kind } });
       const { user } = renderForm(locale);
@@ -141,7 +152,7 @@ describe("ShortenForm", () => {
     await user.type(input(), "go.dev{Enter}");
     expect(message()).toHaveTextContent(pt.serverError);
 
-    await user.click(screen.getByRole("button", { name: "EN" }));
+    await user.click(screen.getByRole("button", { name: "EN English" }));
 
     expect(message(messages.en)).toHaveTextContent(messages.en.serverError);
   });
@@ -183,7 +194,7 @@ describe("ShortenForm", () => {
     expect(submitButton(pt.submit)).toBeEnabled();
   });
 
-  test("shows the cold start notice after 3 s", async () => {
+  test("tells the wait in stages while the request is out", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const request = deferred();
     shortenMock.mockReturnValue(request.promise);
@@ -191,20 +202,47 @@ describe("ShortenForm", () => {
 
     await user.type(input(), "go.dev{Enter}");
 
-    expect(submitButton(pt.submitting)).toBeDisabled();
-    expect(screen.queryByText(pt.coldStart)).toBeNull();
+    // Busy is not disabled: the button keeps saying what it is doing, and
+    // another Enter does not send a second request.
+    const button = submitButton(pt.submitting);
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Enter}");
+    expect(shortenMock).toHaveBeenCalledTimes(1);
+    expect(message()).toBeNull();
 
     act(() => {
       vi.advanceTimersByTime(COLD_START_NOTICE_MS);
     });
-    expect(message()).toHaveTextContent(pt.coldStart);
+    expect(message()).toHaveTextContent(pt.waitSlow);
+    expect(message()).toHaveTextContent(pt.elapsed(3));
+
+    act(() => {
+      vi.advanceTimersByTime(WAKING_NOTICE_MS - COLD_START_NOTICE_MS);
+    });
+    expect(message()).toHaveTextContent(pt.waitWaking);
+
+    act(() => {
+      vi.advanceTimersByTime(ALMOST_NOTICE_MS - WAKING_NOTICE_MS);
+    });
+    expect(message()).toHaveTextContent(
+      pt.waitAlmost(REQUEST_TIMEOUT_MS / 1000),
+    );
 
     await act(async () => {
       request.resolve({ ok: true, shortUrl: SHORT_URL });
     });
-    expect(screen.queryByText(pt.coldStart)).toBeNull();
-    expect(
-      screen.getByText("url-shortener-mgpm.onrender.com/aZ3kP9"),
-    ).toBeVisible();
+    expect(message()).toBeNull();
+    expect(screen.getByText("aZ3kP9", { selector: "p span" })).toBeVisible();
+  });
+
+  test("a server error is not shown as the person's mistake", async () => {
+    shortenMock.mockResolvedValue({ ok: false, error: { kind: "server" } });
+    const { user } = renderForm();
+
+    await user.type(input(), "go.dev{Enter}");
+
+    expect(message()).toHaveTextContent(pt.serverError);
+    expect(input()).not.toHaveAttribute("aria-invalid", "true");
   });
 });

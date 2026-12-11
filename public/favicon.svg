@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- A coat-check ticket: salmon stock, round notches on the sides and the
-       number in serial red, as on the page. -->
-  <path fill="#f3c4b0" d="M5 1h22a4 4 0 0 1 4 4v7a4 4 0 0 0 0 8v7a4 4 0 0 1-4 4H5a4 4 0 0 1-4-4v-7a4 4 0 0 0 0-8V5a4 4 0 0 1 4-4Z" />
-  <path fill="#c42a2f" d="M12.5 11.2 17.6 7.5h2.9V21.6h3v3H11.5v-3h4.9v-9.2l-3.9 2.2Z" />
+  <!-- A coat-check ticket: lilac stock, round notches on the sides and the
+       number in raspberry, as on the page. -->
+  <path fill="#dccbf2" d="M5 1h22a4 4 0 0 1 4 4v7a4 4 0 0 0 0 8v7a4 4 0 0 1-4 4H5a4 4 0 0 1-4-4v-7a4 4 0 0 0 0-8V5a4 4 0 0 1 4-4Z" />
+  <path fill="#ad1450" d="M12.5 11.2 17.6 7.5h2.9V21.6h3v3H11.5v-3h4.9v-9.2l-3.9 2.2Z" />
 </svg>

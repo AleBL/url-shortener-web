@@ -35,6 +35,8 @@ const ptBR = {
   historyTitle: "Links recentes (só neste navegador)",
   historyClear: "Limpar",
   languageLabel: "Idioma",
+  themeToDark: "Mudar para o tema escuro",
+  themeToLight: "Mudar para o tema claro",
   invalidUrl: "Isso não parece um link. Exemplo: https://site.com/pagina",
   // The wait is told in stages: after 3 s nothing says the server was
   // asleep yet, since a slow network looks the same from here.
@@ -80,6 +82,8 @@ const en: Messages = {
   historyTitle: "Recent links (this browser only)",
   historyClear: "Clear",
   languageLabel: "Language",
+  themeToDark: "Switch to dark theme",
+  themeToLight: "Switch to light theme",
   invalidUrl: "That doesn't look like a link. Example: https://site.com/page",
   waitSlow:
     "Waiting for the server. If it was asleep, it wakes up within a minute.",

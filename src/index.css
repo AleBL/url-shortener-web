@@ -3,8 +3,11 @@
 /* The ticket stock stays lilac in both themes: it is a paper object lying on
    the counter, and only the counter changes. The counter is a pale lilac
    mist by day and deep plum at night. Plum is the action colour (Shorten,
-   and Copy on the ticket); raspberry stays reserved for the code. */
+   and Copy on the ticket); raspberry stays reserved for the code.
+   The theme lives on <html data-theme>, set before the first paint by
+   public/theme.js from the saved choice or the system preference. */
 :root {
+  color-scheme: light;
   --ground: #f6f2f7;
   --field: #ffffff;
   --ink: #2d1b36;
@@ -22,18 +25,17 @@
   --perforation: rgb(45 27 54 / 0.45);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ground: #2a1832;
-    --field: #36223f;
-    --ink: #f5eef8;
-    --muted: #c5b4cd;
-    --edge: #8c7896;
-    --button: #f2b8cf;
-    --button-ink: #2a1832;
-    --danger: #ff9a8a;
-    --stock: #d6c4ee;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #2a1832;
+  --field: #36223f;
+  --ink: #f5eef8;
+  --muted: #c5b4cd;
+  --edge: #8c7896;
+  --button: #f2b8cf;
+  --button-ink: #2a1832;
+  --danger: #ff9a8a;
+  --stock: #d6c4ee;
 }
 
 @theme inline {
@@ -86,7 +88,6 @@
 
 @layer base {
   :root {
-    color-scheme: light dark;
     scrollbar-color: var(--edge) var(--ground);
   }
 

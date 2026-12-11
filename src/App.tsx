@@ -5,6 +5,7 @@ import { APP_NAME } from "./config";
 import { useHistory } from "./hooks/useHistory";
 import { LanguageSwitch } from "./i18n/LanguageSwitch";
 import { useI18n } from "./i18n/useI18n";
+import { ThemeSwitch } from "./theme/ThemeSwitch";
 
 // Header and content share one column: 64rem of content plus its padding,
 // widening from xl, where the page splits in two (see counter-grid).
@@ -25,9 +26,16 @@ export default function App() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className={`${column} flex items-center justify-between py-4`}>
-        <span className="text-xl font-bold tracking-[-0.01em]">{APP_NAME}</span>
-        <LanguageSwitch />
+      <header
+        className={`${column} flex items-center justify-between gap-4 py-4`}
+      >
+        <span className="text-xl leading-tight font-bold tracking-[-0.01em]">
+          {APP_NAME}
+        </span>
+        <div className="flex items-center gap-2">
+          <LanguageSwitch />
+          <ThemeSwitch />
+        </div>
       </header>
 
       <main

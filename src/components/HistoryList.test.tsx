@@ -120,4 +120,14 @@ describe("HistoryList", () => {
     expect(history()).toBeNull();
     expect(window.localStorage.getItem(HISTORY_STORAGE_KEY)).toBeNull();
   });
+
+  test("Clear moves focus to the URL field, since the button goes away", async () => {
+    seed([saved]);
+    const user = userEvent.setup();
+    renderWithI18n(<App />);
+
+    await user.click(screen.getByRole("button", { name: t.historyClear }));
+
+    expect(input()).toHaveFocus();
+  });
 });

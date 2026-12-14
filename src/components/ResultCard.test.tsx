@@ -21,13 +21,35 @@ function renderCard() {
 }
 
 describe("ResultCard", () => {
-  test("shows the short link without the scheme and the full original URL", () => {
+  test("splits the short link into host and code, without the scheme", () => {
+    renderCard();
+
+    const code = screen.getByText("aZ3kP9", { selector: "p span" });
+    expect(code).toBeVisible();
+    // Host and code share one element, which the clipboard fallback selects.
+    expect(code.parentElement).toHaveTextContent(
+      /^url-shortener-mgpm\.onrender\.com\/aZ3kP9$/,
+    );
+    // The stub repeats the number, like a claim check, out of the a11y tree.
+    expect(
+      screen.getByText("aZ3kP9", { selector: "div > span" }),
+    ).toHaveAttribute("aria-hidden", "true");
+  });
+
+  test("shows the destination without https, with the full URL as a tooltip", () => {
     renderCard();
 
     expect(
-      screen.getByText("url-shortener-mgpm.onrender.com/aZ3kP9"),
-    ).toBeVisible();
-    expect(screen.getByText(originalUrl)).toHaveAttribute("title", originalUrl);
+      screen.getByText("go.dev/doc/tutorial/getting-started"),
+    ).toHaveAttribute("title", originalUrl);
+  });
+
+  test("says when the link was reused from this browser", () => {
+    renderWithI18n(
+      <ResultCard shortUrl={shortUrl} originalUrl={originalUrl} reused />,
+    );
+
+    expect(screen.getByText(t.reused)).toBeVisible();
   });
 
   test("opens the short link in a new tab", () => {
@@ -52,13 +74,13 @@ describe("ResultCard", () => {
 
     await user.keyboard("{Enter}");
 
-    expect(copy).toHaveTextContent(t.copied);
+    expect(copy).toHaveAccessibleName(t.copied);
     await expect(navigator.clipboard.readText()).resolves.toBe(shortUrl);
 
     act(() => {
       vi.advanceTimersByTime(COPIED_RESET_MS);
     });
-    expect(copy).toHaveTextContent(t.copy);
+    expect(copy).toHaveAccessibleName(t.copy);
   });
 
   test("selects the link text when the clipboard refuses", async () => {

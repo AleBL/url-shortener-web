@@ -1,32 +1,188 @@
 @import "tailwindcss";
 
+/* The ticket stock stays lilac in both themes: it is a paper object lying on
+   the counter, and only the counter changes. The counter is a pale lilac
+   mist by day and deep plum at night. Plum is the action colour (Shorten,
+   and Copy on the ticket); raspberry stays reserved for the code.
+   The theme lives on <html data-theme>, set before the first paint by
+   public/theme.js from the saved choice or the system preference. */
+:root {
+  color-scheme: light;
+  --ground: #f6f2f7;
+  --field: #ffffff;
+  --ink: #2d1b36;
+  --muted: #66546f;
+  --edge: #9a8aa3;
+  --button: #5b2a75;
+  --button-ink: #ffffff;
+  --danger: #b3261e;
+  --stock: #dccbf2;
+  --stock-ink: #2d1b36;
+  --stock-muted: #57445f;
+  --stock-action: #5b2a75;
+  --stock-action-ink: #ffffff;
+  --serial: #ad1450;
+  --perforation: rgb(45 27 54 / 0.45);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #2a1832;
+  --field: #36223f;
+  --ink: #f5eef8;
+  --muted: #c5b4cd;
+  --edge: #8c7896;
+  --button: #f2b8cf;
+  --button-ink: #2a1832;
+  --danger: #ff9a8a;
+  --stock: #d6c4ee;
+}
+
+@theme inline {
+  --font-sans: "Public Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-slab: "Zilla Slab", Rockwell, ui-serif, serif;
+
+  --color-ground: var(--ground);
+  --color-field: var(--field);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-edge: var(--edge);
+  --color-button: var(--button);
+  --color-button-ink: var(--button-ink);
+  --color-danger: var(--danger);
+  --color-stock: var(--stock);
+  --color-stock-ink: var(--stock-ink);
+  --color-stock-muted: var(--stock-muted);
+  --color-stock-action: var(--stock-action);
+  --color-stock-action-ink: var(--stock-action-ink);
+  --color-serial: var(--serial);
+}
+
 @theme {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
-  --animate-card-in: card-in 200ms ease-out;
-  --animate-pop-in: pop-in 150ms ease-out;
+  /* The ticket leaves the counter: it unrolls downward from the field. */
+  --animate-ticket-issue: ticket-issue 420ms var(--ease-out-expo);
 
-  @keyframes card-in {
+  @keyframes ticket-issue {
     from {
-      opacity: 0;
-      transform: translateY(0.5rem);
+      clip-path: inset(0 0 100% 0);
+      transform: translateY(-0.5rem);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+      transform: translateY(0);
     }
   }
 
-  @keyframes pop-in {
-    from {
-      opacity: 0;
-      transform: scale(0.6);
+  /* While a request is out, the blanks on the waiting ticket fade in turn,
+     like a number being printed. */
+  --animate-blank-print: blank-print 1.2s ease-in-out infinite;
+
+  @keyframes blank-print {
+    50% {
+      opacity: 0.25;
     }
   }
 }
 
 @layer base {
   :root {
-    color-scheme: light dark;
+    scrollbar-color: var(--edge) var(--ground);
   }
 
   body {
-    @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+    @apply bg-ground font-sans text-ink antialiased;
+    caret-color: var(--serial);
   }
+
+  ::selection {
+    background-color: var(--stock);
+    color: var(--stock-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 3px;
+  }
+}
+
+/* Lining figures for every code: Zilla Slab's default old-style 3, 7 and 9
+   drop below the line, which reads wrong in something people retype. */
+@utility code-figures {
+  font-variant-numeric: lining-nums;
+}
+
+/* The tear line between a ticket and its stub, with a punched hole at each
+   end. Horizontal on phones, where the stub sits under the ticket; vertical
+   from md up, where it sits beside it. The holes take the counter's colour,
+   so they read as cut through the paper. */
+@utility perforation {
+  --notch: 20px;
+  position: relative;
+  border-color: var(--perforation);
+  border-style: dashed;
+  border-width: 2px 0 0;
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    top: calc(var(--notch) / -2 - 1px);
+    width: var(--notch);
+    height: var(--notch);
+    border-radius: 9999px;
+    background-color: var(--ground);
+  }
+
+  &::before {
+    left: calc(var(--notch) / -2);
+  }
+
+  &::after {
+    right: calc(var(--notch) / -2);
+  }
+}
+
+/* Turns the perforation upright, for a stub that sits beside the body.
+   Used with a breakpoint, e.g. lg:perforation-y. */
+@utility perforation-y {
+  border-width: 0 0 0 2px;
+
+  &::before,
+  &::after {
+    top: auto;
+    right: auto;
+    left: calc(var(--notch) / -2 - 1px);
+  }
+
+  &::before {
+    top: calc(var(--notch) / -2);
+  }
+
+  &::after {
+    bottom: calc(var(--notch) / -2);
+  }
+}
+
+@utility notch-sm {
+  --notch: 12px;
+}
+
+/* From xl the page splits like a counter: the person's side on the left
+   (title, lead, form), the ticket and the stubs on the right, the way a
+   translator puts input beside output. Children pick an area with
+   [grid-area:name]; the DOM order already matches the reading order.
+   The side spans both rows so it can stay in view while the stubs scroll;
+   the history row is the flexible one, so the ticket row is exactly as tall
+   as the ticket and the stubs follow it directly. */
+@utility counter-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "side ticket"
+    "side history";
+  column-gap: 5rem;
+  align-items: start;
 }

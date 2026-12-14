@@ -46,18 +46,16 @@ describe("HistoryList", () => {
     expect(history()).toBeNull();
   });
 
-  test("lists a new link and keeps it after a reload", async () => {
+  test("leaves a new link to the ticket, then lists it after a reload", async () => {
     shortenMock.mockResolvedValue({ ok: true, shortUrl: saved.shortUrl });
     const user = userEvent.setup();
     const first = renderWithI18n(<App />);
 
     await user.type(input(), "go.dev{Enter}");
 
-    expect(
-      within(history()!).getByRole("link", {
-        name: /api\.example\.test\/aZ3kP9/,
-      }),
-    ).toHaveAttribute("href", saved.shortUrl);
+    // The ticket already shows it; the list would only repeat it.
+    expect(await screen.findByRole("button", { name: t.copy })).toHaveFocus();
+    expect(history()).toBeNull();
     expect(
       JSON.parse(window.localStorage.getItem(HISTORY_STORAGE_KEY)!),
     ).toMatchObject([
@@ -71,15 +69,44 @@ describe("HistoryList", () => {
       </I18nProvider>,
     );
 
-    expect(
-      within(history()!).getByRole("link", {
-        name: /api\.example\.test\/aZ3kP9/,
-      }),
-    ).toHaveAttribute("href", saved.shortUrl);
+    const link = within(history()!).getByRole("link", {
+      name: /api\.example\.test\/aZ3kP9/,
+    });
+    expect(link).toHaveAttribute("href", saved.shortUrl);
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAccessibleDescription(t.newTabHint);
+  });
+
+  test("the next link sends the previous one to the list", async () => {
+    shortenMock
+      .mockResolvedValueOnce({ ok: true, shortUrl: saved.shortUrl })
+      .mockResolvedValueOnce({
+        ok: true,
+        shortUrl: "https://api.example.test/b7Qx",
+      });
+    const user = userEvent.setup();
+    renderWithI18n(<App />);
+
+    await user.type(input(), "go.dev{Enter}");
+    await screen.findByText("aZ3kP9", { selector: "p span" });
+    await user.type(input(), "react.dev{Enter}");
+    await screen.findByText("b7Qx", { selector: "p span" });
+
+    const list = within(history()!);
+    expect(list.getAllByRole("listitem")).toHaveLength(1);
+    expect(list.getByRole("link", { name: /aZ3kP9/ })).toHaveAttribute(
+      "href",
+      saved.shortUrl,
+    );
   });
 
   test("a repeated URL shows the saved link without calling the API", async () => {
-    seed([saved]);
+    const other: HistoryItem = {
+      shortUrl: "https://api.example.test/b7Qx",
+      originalUrl: "https://react.dev",
+      createdAt: "2026-11-18T12:00:00.000Z",
+    };
+    seed([other, saved]);
     const user = userEvent.setup();
     renderWithI18n(<App />);
 
@@ -87,6 +114,14 @@ describe("HistoryList", () => {
 
     expect(shortenMock).not.toHaveBeenCalled();
     expect(input()).toHaveValue("");
+    expect(screen.getByText(t.reused)).toBeVisible();
+    // It moves back to the top, and the list leaves it to the ticket.
+    expect(
+      JSON.parse(window.localStorage.getItem(HISTORY_STORAGE_KEY)!).map(
+        (item: HistoryItem) => item.shortUrl,
+      ),
+    ).toEqual([saved.shortUrl, other.shortUrl]);
+    expect(within(history()!).getAllByRole("listitem")).toHaveLength(1);
     const copy = screen.getByRole("button", { name: t.copy });
     expect(copy).toHaveFocus();
 
@@ -95,18 +130,21 @@ describe("HistoryList", () => {
     await expect(navigator.clipboard.readText()).resolves.toBe(saved.shortUrl);
   });
 
-  test("copies an item from the list", async () => {
+  test("copies an item from the list and announces it", async () => {
     seed([saved]);
     const user = userEvent.setup();
     renderWithI18n(<App />);
 
     const copy = within(history()!).getByRole("button", {
-      name: `${t.copy} api.example.test/aZ3kP9`,
+      name: `${t.copy} aZ3kP9`,
     });
     await user.click(copy);
 
-    expect(copy).toHaveTextContent(t.copied);
+    expect(copy).toHaveAccessibleName(`${t.copied} aZ3kP9`);
     await expect(navigator.clipboard.readText()).resolves.toBe(saved.shortUrl);
+    expect(
+      screen.getByText(t.copiedAnnouncement("api.example.test/aZ3kP9")),
+    ).toBeInTheDocument();
   });
 
   test("Clear empties the list and the storage", async () => {

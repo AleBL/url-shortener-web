@@ -16,6 +16,7 @@ afterEach(() => {
   cleanup();
   window.localStorage.clear();
   document.documentElement.removeAttribute("lang");
+  document.documentElement.removeAttribute("data-theme");
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
